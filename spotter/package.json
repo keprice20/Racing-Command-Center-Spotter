@@ -1,0 +1,67 @@
+{
+  "name": "spotter",
+  "productName": "Spotter",
+  "version": "0.1.1",
+  "description": "Spotter calls for iRacing in your own voice. Runs by itself or alongside Racing Command Center.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check.js",
+    "smoke": "electron . --smoke",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "irsdk-node": "4.4.0",
+    "js-yaml": "^4.3.3"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Ken Price",
+  "build": {
+    "appId": "com.local.spotter",
+    "productName": "Spotter",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/@irsdk-node/native/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Spotter",
+      "runAfterFinish": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "Spotter-Setup.${ext}",
+      "perMachine": false,
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "npmRebuild": false
+  }
+}

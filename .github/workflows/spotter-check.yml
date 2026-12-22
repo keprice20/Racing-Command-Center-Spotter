@@ -1,0 +1,37 @@
+name: Spotter check
+# Tests the Spotter on real Windows for each pull request that touches it. Makes no installer.
+on:
+  pull_request:
+    paths: ['spotter/**', 'src/launcher.js', '.github/workflows/spotter-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spotter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: npx electron-builder --win dir --x64 --publish never
+      - name: Sample battle in the packed app
+        shell: bash
+        env:
+          SPOTTER_SMOKE_OUT: ${{ github.workspace }}/smoke
+        run: |
+          "dist/win-unpacked/Spotter.exe" --smoke || code=$?
+          cat "$SPOTTER_SMOKE_OUT/report.json"
+          exit ${code:-0}
+      - name: Start it the way Racing Command Center does
+        run: node scripts/launch-check.js dist/win-unpacked/Spotter.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spotter-smoke
+          path: smoke

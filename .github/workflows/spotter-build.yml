@@ -1,0 +1,35 @@
+name: Spotter build
+# Makes the Spotter installer, only when Ken says build: run it by hand, or push a tag like spotter-v0.1.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['spotter-v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: spotter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: npx electron-builder --win nsis --x64 --arm64 --publish never --config.win.signAndEditExecutable=true
+      - name: Version
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # Its own release page, separate from Racing Command Center's "latest-build" (which the main app's Update button reads).
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: spotter-latest
+          name: Spotter ${{ steps.v.outputs.version }}
+          body: "Spotter ${{ steps.v.outputs.version }}"
+          prerelease: true
+          make_latest: false
+          files: spotter/dist/Spotter-Setup.exe

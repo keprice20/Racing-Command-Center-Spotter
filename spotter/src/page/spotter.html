@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file:">
+<title>Spotter</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/barlow-condensed/500.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/barlow-condensed/700.css">
+<link rel="stylesheet" href="spotter.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Spotter</h1>
+    <p id="status" role="status"><span class="dot"></span><span id="statusText"></span></p>
+    <label class="vol" for="volume">Volume<input type="range" id="volume" min="0" max="1" step="0.05"></label>
+    <button id="mute" title="Ctrl+Shift+K"></button>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Spotter sections">
+    <button type="button" role="tab" id="tab-race" aria-controls="pane-race" data-tab="race">Race</button>
+    <button type="button" role="tab" id="tab-create" aria-controls="pane-create" data-tab="create">Create</button>
+    <button type="button" role="tab" id="tab-setup" aria-controls="pane-setup" data-tab="setup">Setup</button>
+    <span class="grow"></span>
+    <span id="last" class="hint" aria-live="polite"></span>
+    <button type="button" class="ghost" id="battle">Play a sample battle</button>
+  </nav>
+</header>
+<main>
+  <section id="pane-race" role="tabpanel" aria-labelledby="tab-race">
+    <label for="use" class="big">Set in use<select id="use"></select></label>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <div class="row"><button type="button" class="ghost" id="copySet">Copy to a new draft</button><button type="button" class="ghost" id="importSet">Add a set file…</button><button type="button" class="ghost" id="showSet">Show the file</button><button type="button" class="ghost" id="removeSet">Remove</button></div>
+    <p class="hint" id="setHint"></p>
+    <div id="liveCalls"></div>
+  </section>
+  <section id="pane-create" role="tabpanel" aria-labelledby="tab-create" hidden>
+    <div class="row draftbar">
+      <label for="draftPick">Draft<select id="draftPick"></select></label>
+      <label for="draftName">Name<input type="text" id="draftName" maxlength="60"></label>
+      <button type="button" class="ghost" id="newDraft">New draft</button><button type="button" class="ghost" id="deleteDraft">Delete draft</button>
+      <span class="grow"></span><button type="button" id="publish">Publish</button>
+    </div>
+    <p class="hint" id="pubNote" role="status">Publishing locks a copy of this draft that can't be changed, and the Spotter starts using it. Your draft stays here for the next version.</p>
+    <p class="hint">Each call below is something iRacing reports on track. Record it in your own voice, or add a file. The line in quotes is only a suggestion. With more than one clip, the Spotter picks one at random. A call with no clip stays silent.</p>
+    <div class="row"><b id="progress"></b><button type="button" class="ghost" id="recNext">Record the next one</button><button type="button" class="ghost" id="byName">Add files by name…</button><button type="button" class="link" id="openClips">Open the clips folder</button></div>
+    <div class="cols">
+      <label for="stillEverySec">Say "Still there" every<select id="stillEverySec"><option value="3">3 seconds</option><option value="4">4 seconds</option><option value="6">6 seconds</option><option value="10">10 seconds</option></select></label>
+      <label for="gapEveryLaps">Say the gaps every<select id="gapEveryLaps"><option value="1">Lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="5">5 laps</option></select></label>
+    </div>
+    <div id="calls"></div>
+  </section>
+  <section id="pane-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
+    <div class="cols">
+      <div>
+        <h2>Sound</h2>
+        <label for="mic">Record with<select id="mic"></select></label>
+        <label for="output">Play calls on<select id="output"></select></label>
+        <p class="hint">Quiet and loud clips are evened out, and silence at the start is skipped.</p>
+      </div>
+      <div>
+        <h2>This window</h2>
+        <label for="openWindow">Open when Spotter starts<input type="checkbox" id="openWindow"></label>
+        <label for="theme">Colors<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+        <label for="textScale">Text size<select id="textScale"><option value="1">Small</option><option value="1.25">Medium</option><option value="1.5">Large</option><option value="2">Twice as big</option></select></label>
+        <p class="hint">Closing this window keeps the Spotter running. Quit it from its icon near the clock.</p>
+      </div>
+    </div>
+    <h2>Start it with Racing Command Center</h2>
+    <ol>
+      <li>Copy the Spotter's location: <button type="button" class="ghost" id="copyPath">Copy</button> <span id="copied" class="hint" role="status"></span></li>
+      <li>In Racing Command Center, open Settings and find "Start with Racing Command Center" on the App tab.</li>
+      <li>Paste it into an empty box and press Enter.</li>
+    </ol>
+    <h2>Turn off iRacing's own spotter</h2>
+    <p class="hint">Otherwise you'll hear both. It's in iRacing's sound options. The Spotter never changes iRacing's settings.</p>
+  </section>
+</main>
+<dialog id="recorder" aria-labelledby="rcTitle">
+  <h2 id="rcTitle"></h2>
+  <p id="rcWhen" class="hint"></p>
+  <p id="rcSay"></p>
+  <div class="row"><button type="button" class="rec" id="rcRec">Record</button><button type="button" class="ghost" id="rcFile">Use a file…</button><span class="meter" aria-hidden="true"><i id="rcLevel"></i></span></div>
+  <h3>Filter</h3>
+  <div class="presets" id="rcPresets"></div>
+  <div class="cols">
+    <label for="fxSpeed">Speed <output id="fxSpeedOut"></output><input type="range" id="fxSpeed" min="-40" max="60" step="5"></label>
+    <label for="fxPitch">Pitch <output id="fxPitchOut"></output><input type="range" id="fxPitch" min="-6" max="6" step="0.5"></label>
+    <label for="fxTone">Tone <output id="fxToneOut"></output><input type="range" id="fxTone" min="-100" max="100" step="5"></label>
+    <label for="fxRadio">Radio <output id="fxRadioOut"></output><input type="range" id="fxRadio" min="0" max="100" step="5"></label>
+    <label for="fxStatic">Static <output id="fxStaticOut"></output><input type="range" id="fxStatic" min="0" max="100" step="5"></label>
+    <label for="fxHelmet">Helmet <output id="fxHelmetOut"></output><input type="range" id="fxHelmet" min="0" max="100" step="5"></label>
+  </div>
+  <button type="button" class="link" id="fxAll">Use this filter on every clip</button>
+  <p id="rcNote" class="hint" role="status"></p>
+  <div class="row"><button type="button" id="rcPlay">Play</button><span class="grow"></span><button type="button" class="ghost" id="rcClose">Close</button><button type="button" class="ghost" id="rcSave">Save</button><button type="button" id="rcNext">Save and next</button></div>
+</dialog>
+<script src="../queue.js"></script>
+<script src="effects.js"></script>
+<script src="spotter.js"></script>
+<script src="recorder.js"></script>
+</body>
+</html>
