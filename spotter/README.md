@@ -20,7 +20,8 @@ Racing Command Center, with its own installer, settings and tray icon. Neither n
    its checksum and isn't used. (That catches changes; it isn't a signature against someone forging a file on purpose.)
 
 Volume, microphone, sound device and window settings belong to the PC, not the set. Gaps are said with the Numbers
-clips ("gap ahead", "one", "point", "four"), up to 9.9 seconds. Everything runs on the PC; nothing is sent anywhere.
+clips ("gap ahead", "one", "point", "four"), up to 9.9 seconds. Everything runs on the PC; nothing of yours is sent anywhere.
+The only thing it goes online for is a newer version.
 
 To build a Spotter app around a published set, put its `.spotter` file in `assets/sets/` and run the installer
 build. That app starts with the set already in use.
@@ -30,6 +31,14 @@ build. That app starts with the set already in use.
 Calls about cars beside you play at once and cut off anything else. Everything else waits its turn and is
 dropped if it gets old. Nothing is said in the garage or on a replay, and no car calls on pit road.
 Ctrl+Shift+K mutes and unmutes.
+
+## Updates
+
+The installed app looks for a newer version when it starts and every 4 hours, and downloads it in the background. *Restart and update*
+then installs it and opens the Spotter again. It does none of this while iRacing is connected. Drafts, sets and settings are kept.
+
+It reads the `spotter-latest` release, so that has to be downloadable without signing in. A new version needs a higher `version` in
+`package.json`; the build stops if it isn't. Copies older than 0.1.2 can't update themselves and need one last installer by hand.
 
 ## For development
 

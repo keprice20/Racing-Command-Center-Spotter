@@ -112,4 +112,20 @@ test('pitch moves the note, not the length; radio thins it out; every preset is 
   const quiet = new Float32Array(sr * 3); quiet.set(tone(300), sr); assert.ok(Math.abs(FX.trim(quiet, sr).length / sr - 1.15) < 0.05);
 });
 test('every call has words and a unique id', () => { assert.strictEqual(new Set(CALLS.map(c => c.id)).size, CALLS.length); assert.ok(CALLS.every(c => c.say && c.name && c.when)); });
-console.log(n + ' checks passed');
+// Updates: nothing happens while racing, and a new version waits for the button.
+(async () => {
+  const { Updater } = require('../src/updater');
+  let racing = false, installed = 0, finish; const steps = [], token = () => ({ cancelled: false, cancel() { this.cancelled = true; finish.no(new Error('cancelled')); } });
+  const auto = { on() {}, checkForUpdates: async () => ({ isUpdateAvailable: true, updateInfo: { version: '9.9.9' } }), downloadUpdate: () => new Promise((yes, no) => { finish = { yes, no }; }), quitAndInstall: () => installed++ };
+  const u = new Updater({ auto, busy: () => racing, newToken: token, changed: s => steps.push(s.step) }), wait = () => new Promise(r => setTimeout(r, 5));
+  racing = true; await u.check(); assert.deepStrictEqual(steps, []);
+  racing = false; u.check(); await wait(); assert.strictEqual(u.status.step, 'downloading');
+  racing = true; u.racing(true); await wait(); assert.strictEqual(u.status.step, 'idle');
+  racing = false; u.racing(false); await wait(); finish.yes(); await wait(); assert.deepStrictEqual(u.status, { step: 'ready', version: '9.9.9' });
+  racing = true; assert.strictEqual(u.install(), false); assert.strictEqual(installed, 0);
+  racing = false; assert.strictEqual(u.install(), true); assert.strictEqual(installed, 1);
+  auto.checkForUpdates = async () => { throw new Error('offline'); };
+  const v = new Updater({ auto, busy: () => false, newToken: token, changed() {} }); await v.check(); assert.deepStrictEqual(v.status, { step: 'error', text: 'offline' });
+  n++; console.log('ok  updates wait for the race to end and for the button');
+  console.log(n + ' checks passed');
+})().catch(e => { console.error(e); process.exit(1); });

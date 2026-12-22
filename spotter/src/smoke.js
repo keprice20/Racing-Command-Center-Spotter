@@ -44,6 +44,10 @@ exports.run = async ({ app, win, store, startBattle }) => {
   check(JSON.stringify(played.map(p => p.id)) === JSON.stringify(want), 'calls were ' + played.map(p => p.id).join(', '));
   check(played.every(p => p.parts.length === 1 && p.parts[0].sec > 0.3), 'a call had no sound');
   for (const t of ['race', 'create', 'setup']) { await page('tab("' + t + '")'); await picture(t); }
+  // The "update ready" bar, with a pretend update; it must not offer to restart while iRacing is connected.
+  await page('drawStatus({ ...S.status, connected: false, update: { step: "ready", version: "9.9.9" } })');
+  check(await page('!$("updateBar").hidden && !$("updateNow").disabled'), 'a ready update was not offered'); await picture('update');
+  await page('drawStatus({ ...S.status, connected: true })'); check(await page('$("updateNow").disabled'), 'an update was offered during a race');
   if (process.platform === 'win32') require('./iracing').create(); // iRacing's data module loads inside the app
   const report = { ok: !errors.length, errors, played };
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
