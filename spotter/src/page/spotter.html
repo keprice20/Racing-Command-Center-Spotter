@@ -16,6 +16,7 @@
     <label class="vol" for="volume">Volume<input type="range" id="volume" min="0" max="1" step="0.05"></label>
     <button id="mute" title="Ctrl+Shift+K"></button>
   </div>
+  <p id="updateBar" role="status" hidden><span id="updateReady"></span><button type="button" id="updateNow">Restart and update</button></p>
   <nav class="tabs" role="tablist" aria-label="Spotter sections">
     <button type="button" role="tab" id="tab-race" aria-controls="pane-race" data-tab="race">Race</button>
     <button type="button" role="tab" id="tab-create" aria-controls="pane-create" data-tab="create">Create</button>
@@ -65,6 +66,9 @@
         <p class="hint">Closing this window keeps the Spotter running. Quit it from its icon near the clock.</p>
       </div>
     </div>
+    <h2>Updates</h2>
+    <div class="row"><span id="updateText" role="status"></span><button type="button" class="ghost" id="updateCheck">Check now</button></div>
+    <p class="hint">New versions download by themselves when you're not in iRacing. Your recordings, sets and settings stay as they are.</p>
     <h2>Start it with Racing Command Center</h2>
     <ol>
       <li>Copy the Spotter's location: <button type="button" class="ghost" id="copyPath">Copy</button> <span id="copied" class="hint" role="status"></span></li>

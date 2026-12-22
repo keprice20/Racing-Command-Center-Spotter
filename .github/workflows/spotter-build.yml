@@ -24,6 +24,16 @@ jobs:
         id: v
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # Installed copies only take a higher version number, so a rebuild with the same one would never reach them.
+      - name: Newer than the published version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.v.outputs.version }}
+        run: |
+          gh release download spotter-latest --repo "$GITHUB_REPOSITORY" --pattern latest.yml --dir "$RUNNER_TEMP/old" || { echo "No published version yet."; exit 0; }
+          OLD=$(sed -n 's/^version: *//p' "$RUNNER_TEMP/old/latest.yml" | tr -d '\r')
+          node -e "const { gt } = require('semver'); if (!gt(process.env.NEW, process.argv[1])) { console.error('Raise the version in spotter/package.json: ' + process.argv[1] + ' is already published.'); process.exit(1); }" "$OLD"
       # Its own release page, separate from Racing Command Center's "latest-build" (which the main app's Update button reads).
       - uses: softprops/action-gh-release@v2
         with:
@@ -33,3 +43,11 @@ jobs:
           prerelease: true
           make_latest: false
           files: spotter/dist/Spotter-Setup.exe
+      # Installed copies read latest.yml to learn about a new version, so it goes up after the installer it describes.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: spotter-latest
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: spotter/dist/latest.yml

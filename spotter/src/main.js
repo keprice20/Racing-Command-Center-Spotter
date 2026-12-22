@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 const { CALLS, BY_ID, CallEngine, numberClips, battleAt, BATTLE_SEC } = require('./calls');
 const { Store, AUDIO, EXT } = require('./store');
+const { Updater } = require('./updater');
 
 const SMOKE = process.argv.includes('--smoke'); // automatic check: plays the sample battle, writes a report, quits
 const MUTE_HOTKEY = 'CommandOrControl+Shift+K';
@@ -25,6 +26,7 @@ process.on('unhandledRejection', reportCrash);
 let store, tray, win = null, quitting = false;
 let sim = null, connected = false, checking = false;
 const engine = new CallEngine();
+let updater = null; // only in the installed app
 let live = null; // the set the Spotter races with
 let battle = null; // { engine, start, from } while the sample battle plays; from: 'live' (the set in use) or 'draft' (Create page)
 
@@ -42,6 +44,7 @@ async function lookForSim() {
 function setConnected(on) {
   if (on === connected) return;
   connected = on; engine.reset(); send('status', status()); rebuildTray();
+  if (updater) updater.racing(on);
 }
 let quietSince = 0;
 function tick() {
@@ -66,7 +69,7 @@ function make(calls, set, from) {
 }
 
 // ---- Window and tray ----
-function status() { return { connected, battle: !!battle, enabled: store.settings.enabled }; }
+function status() { return { connected, battle: !!battle, enabled: store.settings.enabled, update: updater ? updater.status : { step: 'off' } }; }
 // A set as the page needs it: every call with its clip names (the audio is fetched separately).
 function forPage(set, clips) {
   return { name: set.name, fx: set.fx, stillEverySec: set.stillEverySec, gapEveryLaps: set.gapEveryLaps, calls: CALLS.map(c => ({ ...c, ...set.calls[c.id], clips: clips(c.id) })) };
@@ -104,9 +107,17 @@ function rebuildTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Spotter', click: showWindow },
     { label: store.settings.enabled ? 'Mute (Ctrl+Shift+K)' : 'Unmute (Ctrl+Shift+K)', click: () => setEnabled(!store.settings.enabled) },
+    ...(updater && updater.status.step === 'ready' ? [{ label: 'Restart and update to ' + updater.status.version, enabled: !connected, click: () => updater.install() }] : []),
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]));
+}
+
+function startUpdater() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const { autoUpdater, CancellationToken } = require('electron-updater');
+  updater = new Updater({ auto: autoUpdater, busy: () => connected, newToken: () => new CancellationToken(), changed: () => { send('status', status()); rebuildTray(); } });
+  updater.start();
 }
 
 // ---- Page requests ----
@@ -166,6 +177,8 @@ function handlers() {
   ipcMain.handle('clip', (_e, from, id, name) => { if (from === 'live') { const b = store.liveClip(id, name); return b ? new Uint8Array(b) : null; } const f = store.clipPath(id, name); return f ? bytes(f) : null; });
   ipcMain.handle('battle', (_e, from) => { if (battle) battle = null; else startBattle(from); send('status', status()); return !!battle; });
   ipcMain.handle('open-clips', () => { for (const c of CALLS) fs.mkdirSync(path.join(store.clipDir(), c.id), { recursive: true }); return shell.openPath(store.clipDir()); });
+  ipcMain.handle('check-update', () => { if (updater) updater.check(); });
+  ipcMain.handle('install-update', () => !!updater && updater.install());
   ipcMain.handle('copy-path', () => clipboard.writeText(process.execPath));
 }
 
@@ -187,6 +200,7 @@ else {
     globalShortcut.register(MUTE_HOTKEY, () => setEnabled(!store.settings.enabled));
     if (SMOKE) return require('./smoke').run({ app, win, store, startBattle, tick: setInterval(tick, 50) });
     await lookForSim().catch(e => console.error(e));
+    startUpdater();
     setInterval(tick, 50);
     setInterval(() => lookForSim().catch(e => console.error(e)), 3000);
     // Already racing (e.g. started by Racing Command Center with the session): stay on the taskbar, off the game.

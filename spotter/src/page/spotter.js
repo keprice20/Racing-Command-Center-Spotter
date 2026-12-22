@@ -147,6 +147,21 @@ function drawStatus(s) {
   $('statusText').textContent = !s.enabled ? 'Muted' : s.connected ? 'Connected to iRacing' : 'Waiting for iRacing';
   $('mute').textContent = s.enabled ? 'Mute' : 'Unmute';
   $('battle').textContent = s.battle ? 'Stop the sample' : 'Play a sample battle';
+  drawUpdate(s);
+}
+function drawUpdate(s) {
+  const u = s.update, v = 'Version ' + S.version + '. ';
+  const text = {
+    off: 'Updates work in the installed app.', idle: s.connected ? 'Updates wait until you leave iRacing.' : '', checking: 'Looking for a newer version…', current: 'This is the newest version.',
+    downloading: 'Downloading ' + u.version + ' (' + u.percent + '%)', ready: u.version + ' is ready to install.', installing: 'Installing ' + u.version + '…',
+    error: "Couldn't get the update. It tries again in a few hours, or press Check now."
+  };
+  $('updateText').textContent = v + text[u.step];
+  $('updateText').title = u.text || '';
+  $('updateCheck').disabled = s.connected || !['idle', 'current', 'error'].includes(u.step);
+  $('updateBar').hidden = u.step !== 'ready';
+  $('updateReady').textContent = 'Spotter ' + u.version + ' is ready.' + (s.connected ? ' You can update after you leave iRacing.' : '');
+  $('updateNow').disabled = s.connected;
 }
 async function drawOutputs() {
   const all = await navigator.mediaDevices.enumerateDevices(), m = $('mic'), mics = all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
@@ -195,6 +210,8 @@ window.ready = (async () => {
   $('mute').addEventListener('click', () => set({ enabled: !S.settings.enabled }));
   $('battle').addEventListener('click', () => { ctx.resume(); queue.clear(); api.battle(at === 'create' ? 'draft' : 'live'); });
   $('copyPath').addEventListener('click', async () => { await api.copyPath(); $('copied').textContent = 'Copied'; });
+  $('updateCheck').addEventListener('click', () => api.checkUpdate());
+  $('updateNow').addEventListener('click', () => api.installUpdate());
   // Race page
   $('use').addEventListener('change', async e => take(await api.use(e.target.value)));
   $('copySet').addEventListener('click', async () => { take(await api.copyToDraft(S.live.key)); tab('create'); });

@@ -11,6 +11,7 @@ main { flex: 1; overflow: auto; padding: 12px 20px 20px; }
 h1 { margin: 0; font-size: 28px; color: var(--head); } h2 { margin: 18px 0 6px; font-size: 20px; color: var(--head); }
 #status { margin: 0; flex: 1; display: flex; align-items: center; gap: 8px; } .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--muted); flex: none; }
 #status.on .dot { background: var(--ok); } #status.muted .dot { background: var(--bad); }
+#updateBar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0 0; padding: 8px 12px; border: 2px solid var(--blue); border-radius: 8px; font-weight: 700; }
 .tabs { display: flex; align-items: flex-end; gap: 6px; margin-top: 10px; } .grow { flex: 1; }
 .tabs [role=tab] { background: transparent; color: var(--fg); border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; min-height: 38px; }
 .tabs [role=tab][aria-selected=true] { background: var(--blue); color: var(--blue-fg); border-color: var(--blue); }
