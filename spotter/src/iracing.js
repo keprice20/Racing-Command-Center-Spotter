@@ -45,7 +45,8 @@ function create(SDK = load()) {
       const wi = (info && info.WeekendInfo) || {};
       const race = /race/i.test(String(ses.SessionType || ''));
       const s = {
-        active: !!val('IsOnTrack') && !val('IsReplayPlaying'),
+        active: !!val('IsOnTrack'), // only true with you in the car, so it already leaves out the garage and replays
+        metric: val('DisplayUnits') === 1,
         onPit: !!val('OnPitRoad'),
         clr: Number(val('CarLeftRight')) || 0,
         flags: Number(val('SessionFlags')) || 0,
@@ -70,6 +71,15 @@ function create(SDK = load()) {
   };
 }
 
+// What the Spotter sees right now, in words, for the Race page. A silent Spotter can be explained from this line.
+function seenText(s) {
+  if (!s) return 'no data yet';
+  if (!s.active) return "you're not in the car, so nothing is called";
+  const speed = v => Math.round(v * (s.metric ? 3.6 : 2.23694)) + (s.metric ? ' km/h' : ' mph');
+  const side = { 2: 'car left', 3: 'car right', 4: 'cars on both sides', 5: 'two cars left', 6: 'two cars right' }[s.clr];
+  return (s.onPit ? 'on pit road' : 'on track') + ', ' + speed(s.speed) + (s.onPit ? (s.pitLimit > 0 ? ' (limit ' + speed(s.pitLimit) + ')' : ' (no limit found)') : ', ' + (side || 'nobody beside you'));
+}
+
 const metersPerSec = t => { const n = parseFloat(String(t || '').replace(/[^0-9.]/g, '')); return n > 0 ? n / (/mph/i.test(t) ? 2.23694 : 3.6) : 0; };
 
 // Leader's lap, and the gaps to the cars one place ahead of and behind you in your class
@@ -88,4 +98,4 @@ function raceOrder({ me, lap, pct, pos, clsPos, cls, lapTime }) {
   }
   return out;
 }
-module.exports = { create, raceOrder };
+module.exports = { create, raceOrder, seenText };

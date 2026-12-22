@@ -26,6 +26,7 @@ jobs:
         shell: bash
         env:
           SPOTTER_SMOKE_OUT: ${{ github.workspace }}/smoke
+          SPOTTER_FAKE: ${{ github.workspace }}/spotter/scripts/fake-iracing.ps1
         run: |
           "dist/win-unpacked/Spotter.exe" --smoke || code=$?
           cat "$SPOTTER_SMOKE_OUT/report.json"

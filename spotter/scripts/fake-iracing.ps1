@@ -1,7 +1,7 @@
 # A stand-in for iRacing: shares live data under the same names and in the same layout (irsdk_defines.h), 60 times a second.
-# A car is on the left. Runs for the given number of seconds, then says it has closed, as iRacing does.
-param([int]$Seconds = 10)
-$vars = @(@('IsOnTrack', 1, 1), @('SessionNum', 2, 0), @('CarLeftRight', 2, 2), @('Speed', 4, 50)) # name, type (1 yes/no, 2 whole, 4 decimal), value
+# A car is on the left. With -Pit it's clear for 2 s, then a car left, then pit road at twice the limit. Runs for the given number of seconds, then says it has closed, as iRacing does.
+param([int]$Seconds = 10, [switch]$Pit)
+$vars = @(@('IsOnTrack', 1, 1), @('SessionNum', 2, 0), @('CarLeftRight', 2, 2), @('Speed', 4, 50), @('OnPitRoad', 1, 0), @('DisplayUnits', 2, 1)) # name, type (1 yes/no, 2 whole, 4 decimal), value
 $yaml = "---`nWeekendInfo:`n TrackID: 9`n SubSessionID: 77`n TrackPitSpeedLimit: 72.00 kph`nSessionInfo:`n Sessions:`n - SessionNum: 0`n   SessionType: Race`n...`n"
 $varAt = 112; $yamlAt = $varAt + 144 * $vars.Count; $bufAt = $yamlAt + 1024; $bufLen = 4 * $vars.Count
 $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew('Local\IRSDKMemMapFileName', 65536)
@@ -17,5 +17,10 @@ for ($i = 0; $i -lt $vars.Count; $i++) {
 }
 Write-Output 'ready'
 $end = (Get-Date).AddSeconds($Seconds); $tick = 1000
-while ((Get-Date) -lt $end) { $tick++; $m.Write(48, [int]$tick); [void]$ready.Set(); Start-Sleep -Milliseconds 16 }
+$from = Get-Date
+function Drive($t) {
+  $left = $t -ge 2 -and $t -lt 4; $road = $t -ge 6 -and $t -lt 9
+  $m.Write($bufAt + 8, [int]$(if ($left) { 2 } else { 1 })); $m.Write($bufAt + 12, [single]$(if ($road) { 40 } else { 50 })); $m.Write($bufAt + 16, [int]$road)
+}
+while ((Get-Date) -lt $end) { $tick++; if ($Pit) { Drive ((Get-Date) - $from).TotalSeconds }; $m.Write(48, [int]$tick); [void]$ready.Set(); Start-Sleep -Milliseconds 16 }
 $m.Write(4, [int]0); Start-Sleep -Seconds 2

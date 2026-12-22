@@ -16,7 +16,7 @@ function measure(buf) {
   let first = -1, last = 0, sum = 0, n = 0;
   for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > 0.01) { if (first < 0) first = i; last = i; } if (a > 0.02) { sum += a * a; n++; } }
   const from = Math.max(0, (first < 0 ? 0 : first) / sr - 0.01), end = first < 0 ? buf.duration : Math.min(buf.duration, last / sr + 0.05);
-  return { buf, from, sec: end - from, gain: n ? Math.min(4, Math.max(0.25, 0.16 / Math.sqrt(sum / n))) : 1 };
+  return { buf, from, silent: first < 0, sec: end - from, gain: n ? Math.min(4, Math.max(0.25, 0.16 / Math.sqrt(sum / n))) : 1 };
 }
 function load(key, fetchBytes) {
   if (!cache.has(key)) cache.set(key, (async () => {
@@ -53,6 +53,7 @@ function startItem(item, done) {
     for (const p of item.parts) {
       const a = await clip(item.from, p.id, p.name);
       if (stopped) return;
+      if (!a || a.silent) $('last').textContent += a ? ' (the clip is silent)' : " (the clip can't be played)";
       if (!a) continue;
       log.parts.push({ clip: p.name, sec: a.sec });
       await new Promise(res => { stop = playBuffer(a, res); });
@@ -70,6 +71,7 @@ function call(c) {
   if (ctx.state !== 'running') ctx.resume();
   queue.push({ ...c, parts });
 }
+api.on('seen', t => { $('seen').textContent = 'From iRacing: ' + t + '.'; });
 api.on('call', c => { if (S) call(c); });
 
 // Get every call ready, so there's no delay the first time it's needed.
@@ -147,6 +149,7 @@ function drawStatus(s) {
   $('statusText').textContent = !s.enabled ? 'Muted' : s.connected ? 'Connected to iRacing' : s.problem ? "Can't read iRacing: " + s.problem : 'Waiting for iRacing';
   $('mute').textContent = s.enabled ? 'Mute' : 'Unmute';
   $('battle').textContent = s.battle ? 'Stop the sample' : 'Play a sample battle';
+  $('seen').hidden = !s.connected; if (!s.connected) $('seen').textContent = '';
   drawUpdate(s);
 }
 function drawUpdate(s) {
@@ -165,13 +168,32 @@ function drawUpdate(s) {
 }
 async function drawOutputs() {
   const all = await navigator.mediaDevices.enumerateDevices(), m = $('mic'), mics = all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const def = all.find(d => d.kind === 'audiooutput' && d.deviceId === 'default'), usual = def ? def.label.replace(/^Default - /, '') : '';
   m.textContent = ''; m.append(new Option('Windows default', '')); mics.forEach((d, i) => m.append(new Option(d.label || 'Microphone ' + (i + 1), d.deviceId))); m.value = S.settings.mic; if (m.selectedIndex < 0) m.value = '';
   const o = $('output'), list = all.filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
-  o.textContent = ''; o.append(new Option('Windows default', ''));
+  o.textContent = ''; o.append(new Option('Windows default' + (usual ? ': ' + usual : ''), ''));
   list.forEach((d, i) => o.append(new Option(d.label || 'Output ' + (i + 1), d.deviceId)));
   if (S.settings.output && !list.some(d => d.deviceId === S.settings.output)) o.append(new Option('Not plugged in (using the default)', S.settings.output));
   o.value = S.settings.output;
-  try { await ctx.setSinkId(list.some(d => d.deviceId === S.settings.output) ? S.settings.output : ''); } catch (_) {}
+  try { await ctx.setSinkId(list.some(d => d.deviceId === S.settings.output) ? S.settings.output : ''); $('outNote').textContent = ''; }
+  catch (e) { $('outNote').textContent = "Couldn't use that sound device: " + e.message; }
+}
+// The sound clock only moves while Windows is really taking sound from us.
+async function soundRuns() {
+  ctx.resume().catch(() => {});
+  const t = ctx.currentTime; for (let i = 0; i < 10; i++) { await new Promise(r => setTimeout(r, 100)); if (ctx.currentTime > t) return true; }
+  return false;
+}
+async function reopen() { try { await ctx.setSinkId({ type: 'none' }); } catch (_) {} await drawOutputs(); }
+// Two beeps the same way every call is played, so a silent clip can be told apart from the wrong sound device.
+async function testTone() {
+  const n = $('outNote'); queue.clear();
+  if (!await soundRuns()) { await reopen(); }
+  const works = await soundRuns(), sr = ctx.sampleRate, b = ctx.createBuffer(1, sr, sr), d = b.getChannelData(0);
+  for (let i = 0; i < sr; i++) d[i] = i % (sr / 2) < sr * 0.35 ? 0.3 * Math.sin(2 * Math.PI * 660 * i / sr) : 0;
+  playBuffer(measure(b), () => {});
+  n.textContent = S.settings.volume < 0.05 ? 'The Spotter\'s volume is all the way down.' : !works ? 'Windows isn\'t letting the Spotter play sound on this device. Pick another one.'
+    : 'Two beeps played on ' + $('output').selectedOptions[0].text + '. If you didn\'t hear them, pick another device, or look for Spotter in Windows\' volume mixer.';
 }
 function apply() {
   const s = S.settings;
@@ -210,6 +232,7 @@ window.ready = (async () => {
   $('mute').addEventListener('click', () => set({ enabled: !S.settings.enabled }));
   $('battle').addEventListener('click', () => { ctx.resume(); queue.clear(); api.battle(at === 'create' ? 'draft' : 'live'); });
   $('copyPath').addEventListener('click', async () => { await api.copyPath(); $('copied').textContent = 'Copied'; });
+  $('testTone').addEventListener('click', testTone);
   $('updateCheck').addEventListener('click', () => api.checkUpdate());
   $('updateNow').addEventListener('click', () => api.installUpdate());
   // Race page

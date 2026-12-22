@@ -12,13 +12,13 @@ function tone() { // half a second of 440 Hz as a WAV
   return b;
 }
 
-exports.run = async ({ app, win, store, startBattle }) => {
+exports.run = async ({ app, win, store, startBattle, lookForSim }) => {
   const out = process.env.SPOTTER_SMOKE_OUT || path.join(app.getPath('userData'), 'out');
   fs.mkdirSync(out, { recursive: true });
   const page = js => win.webContents.executeJavaScript(js), errors = [], check = (ok, text) => { if (!ok) errors.push(text); };
   const picture = async name => { await sleep(300); fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
   // Clips for the sample battle, matched to their calls by file name.
-  const files = ['car left', 'Car Right', 'three_wide', 'clear left', 'Clear 1', 'white flag'].map(n => path.join(app.getPath('userData'), n + '.wav'));
+  const files = ['car left', 'Car Right', 'three_wide', 'clear left', 'Clear 1', 'white flag', 'entering pit road', 'too fast on pit road', 'leaving pit road'].map(n => path.join(app.getPath('userData'), n + '.wav'));
   for (const f of files) fs.writeFileSync(f, tone());
   check(!store.addByName(files).unknown.length, 'file names were not matched to calls');
   win.show(); await page('window.ready'); await page('refresh()');
@@ -43,13 +43,29 @@ exports.run = async ({ app, win, store, startBattle }) => {
   const played = await page('window.played'), want = ['carRight', 'threeWide', 'clearLeft', 'clear', 'carLeft', 'clear', 'white'];
   check(JSON.stringify(played.map(p => p.id)) === JSON.stringify(want), 'calls were ' + played.map(p => p.id).join(', '));
   check(played.every(p => p.parts.length === 1 && p.parts[0].sec > 0.3), 'a call had no sound');
+  await page('testTone()'); check(/^Two beeps played on /.test(await page('$("outNote").textContent')), 'test sound: ' + await page('$("outNote").textContent'));
+  check(await page('measure(ctx.createBuffer(1, 4800, 48000)).silent') === true && await page('clip("live", "carLeft", "car left.wav").then(a => a.silent)') === false, 'silent clips are not told apart');
   for (const t of ['race', 'create', 'setup']) { await page('tab("' + t + '")'); await picture(t); }
   // The "update ready" bar, with a pretend update; it must not offer to restart while iRacing is connected.
   await page('drawStatus({ ...S.status, connected: false, update: { step: "ready", version: "9.9.9" } })');
   check(await page('!$("updateBar").hidden && !$("updateNow").disabled'), 'a ready update was not offered'); await picture('update');
   await page('drawStatus({ ...S.status, connected: true })'); check(await page('$("updateNow").disabled'), 'an update was offered during a race');
+  // With the stand-in for iRacing (scripts/fake-iracing.ps1): from iRacing's data to sound, through the whole app.
+  let driven = null;
+  if (process.env.SPOTTER_FAKE) {
+    await page('window.played.length = 0');
+    const fake = require('child_process').spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', process.env.SPOTTER_FAKE, '-Seconds', '12', '-Pit'], { stdio: 'ignore' });
+    let on = false; for (let i = 0; i < 100 && !on; i++) { await sleep(100); lookForSim(); on = await page('S.status.connected'); }
+    check(on, 'did not connect to the stand-in for iRacing');
+    await page('tab("race")'); const seen = []; for (let i = 0; i < 22; i++) { await sleep(500); seen.push(await page('$("seen").textContent')); if (/pit road/.test(seen[i]) && !seen.shot) { seen.shot = true; await picture('pitroad'); } }
+    driven = await page('window.played');
+    check(driven.map(p => p.id).join() === 'carLeft,clear,pitIn,pitFast,pitOut', 'on the road the calls were ' + driven.map(p => p.id).join(', '));
+    check(driven.every(p => p.parts.length === 1 && p.parts[0].sec > 0.3), 'a call on the road had no sound');
+    check(seen.includes('From iRacing: on pit road, 144 km/h (limit 72 km/h).'), 'the Race page showed: ' + [...new Set(seen)].join(' | '));
+    fake.kill();
+  }
   if (process.platform === 'win32') require('./iracing').create(); // iRacing's data module loads inside the app
-  const report = { ok: !errors.length, errors, played };
+  const report = { ok: !errors.length, errors, played, driven };
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
   console.log('SMOKE ' + JSON.stringify(report));
   app.exit(errors.length ? 1 : 0);

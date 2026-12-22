@@ -1,7 +1,7 @@
 {
   "name": "spotter",
   "productName": "Spotter",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Spotter calls for iRacing in your own voice. Runs by itself or alongside Racing Command Center.",
   "main": "src/main.js",
   "private": true,

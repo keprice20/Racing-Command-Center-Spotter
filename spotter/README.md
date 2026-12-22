@@ -26,6 +26,11 @@ The only thing it goes online for is a newer version.
 To build a Spotter app around a published set, put its `.spotter` file in `assets/sets/` and run the installer
 build. That app starts with the set already in use.
 
+## No sound?
+
+While iRacing is connected, the Race page shows what the Spotter sees ("on pit road, 104 mph (limit 45 mph)") and the last call it made.
+If the calls show up but you hear nothing, press *Setup > Play a test sound* and pick the right device there. "(not recorded)" means the set has no clip for that call.
+
 ## What plays when
 
 Calls about cars beside you play at once and cut off anything else. Everything else waits its turn and is

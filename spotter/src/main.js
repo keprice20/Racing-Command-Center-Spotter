@@ -5,6 +5,7 @@ const path = require('path');
 const { CALLS, BY_ID, CallEngine, numberClips, battleAt, BATTLE_SEC } = require('./calls');
 const { Store, AUDIO, EXT } = require('./store');
 const { Updater } = require('./updater');
+const { seenText } = require('./iracing');
 
 const SMOKE = process.argv.includes('--smoke'); // automatic check: plays the sample battle, writes a report, quits
 const MUTE_HOTKEY = 'CommandOrControl+Shift+K';
@@ -47,7 +48,7 @@ function setConnected(on) {
   connected = on; engine.reset(); send('status', status()); rebuildTray();
   if (updater) updater.racing(on);
 }
-let quietSince = 0;
+let quietSince = 0, seenAt = 0;
 function tick() {
   const now = Date.now();
   if (battle) {
@@ -61,6 +62,7 @@ function tick() {
   // iRacing closed without saying so: after 10 s with no data, go back to looking for it.
   if (!s) { quietSince = quietSince || now; if (now - quietSince > 10000) { quietSince = 0; sim.stop(); setConnected(false); } return; }
   quietSince = 0;
+  if (now - seenAt >= 500) { seenAt = now; send('seen', seenText(s)); }
   const calls = engine.update(s, now, live);
   if (!battle && store.settings.enabled) make(calls, live, 'live');
 }
@@ -199,7 +201,7 @@ else {
     tray.on('click', showWindow);
     rebuildTray();
     globalShortcut.register(MUTE_HOTKEY, () => setEnabled(!store.settings.enabled));
-    if (SMOKE) return require('./smoke').run({ app, win, store, startBattle, tick: setInterval(tick, 50) });
+    if (SMOKE) return require('./smoke').run({ app, win, store, startBattle, lookForSim, tick: setInterval(tick, 50) });
     lookForSim();
     startUpdater();
     setInterval(tick, 50);
