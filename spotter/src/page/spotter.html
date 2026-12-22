@@ -29,6 +29,7 @@
 <main>
   <section id="pane-race" role="tabpanel" aria-labelledby="tab-race">
     <label for="use" class="big">Set in use<select id="use"></select></label>
+    <p class="hint" id="seen" hidden></p>
     <p id="problem" class="problem" role="alert" hidden></p>
     <div class="row"><button type="button" class="ghost" id="copySet">Copy to a new draft</button><button type="button" class="ghost" id="importSet">Add a set file…</button><button type="button" class="ghost" id="showSet">Show the file</button><button type="button" class="ghost" id="removeSet">Remove</button></div>
     <p class="hint" id="setHint"></p>
@@ -56,6 +57,8 @@
         <h2>Sound</h2>
         <label for="mic">Record with<select id="mic"></select></label>
         <label for="output">Play calls on<select id="output"></select></label>
+        <div class="row"><button type="button" class="ghost" id="testTone">Play a test sound</button></div>
+        <p class="hint" id="outNote" role="status"></p>
         <p class="hint">Quiet and loud clips are evened out, and silence at the start is skipped.</p>
       </div>
       <div>

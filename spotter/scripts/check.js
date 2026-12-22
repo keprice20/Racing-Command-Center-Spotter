@@ -6,7 +6,7 @@ const path = require('path');
 const { CallEngine, FLAG, numberClips, matchName, battleAt, BATTLE_SEC, CALLS } = require('../src/calls');
 const { CallQueue } = require('../src/queue');
 const { Store } = require('../src/store');
-const { raceOrder } = require('../src/iracing');
+const { raceOrder, create, seenText } = require('../src/iracing');
 let n = 0; const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const base = { active: true, onPit: false, clr: 1, flags: 0, race: true, session: 'a', lapsTotal: 20, leaderLap: 1, myLap: 1, timeLeft: 604800 };
 // Feed [seconds, changes] steps at 20 a second; returns the ids called.
@@ -47,6 +47,18 @@ test('best lap, incidents, engine, wet, halfway', () => {
 test('gaps use your class only', () => {
   const r = raceOrder({ me: 1, lap: [6, 5, 5, 5], pct: [0.1, 0.5, 0.52, 0.48], pos: [1, 3, 2, 4], clsPos: [1, 2, 1, 3], cls: [9, 7, 7, 7], lapTime: 100 });
   assert.strictEqual(r.leaderLap, 6); assert.ok(Math.abs(r.gapAhead - 2) < 1e-6 && Math.abs(r.gapBehind - 2) < 1e-6);
+});
+test('connects to iRacing, which only counts as connected once data has been read', () => {
+  // Behaves like irsdk-node: there is a stand-in for real iRacing in sim-check.js (Windows).
+  const fake = (sim, readsNeeded) => class { constructor() { this._sdk = {}; this.reads = 0; } startSDK() { return sim; } stopSDK() { this.reads = 0; } waitForData() { return ++this.reads > readsNeeded; } get sessionStatusOK() { return sim && this.reads >= readsNeeded; } };
+  const s = create(fake(true, 2)); assert.strictEqual(s.connect(), true); assert.strictEqual(s.connected(), true);
+  assert.strictEqual(create(fake(false, 1)).connect(), false); // iRacing isn't there
+  const quiet = create(fake(true, 1e9)); assert.strictEqual(quiet.connect(), false); assert.strictEqual(quiet.connected(), false); // open, but no session
+});
+test('says in words what it sees from iRacing', () => {
+  assert.strictEqual(seenText({ active: false }), "you're not in the car, so nothing is called");
+  assert.strictEqual(seenText({ active: true, onPit: true, speed: 46.5, pitLimit: 20.1168 }), 'on pit road, 104 mph (limit 45 mph)');
+  assert.strictEqual(seenText({ active: true, clr: 2, speed: 50, metric: true }), 'on track, 180 km/h, car left');
 });
 test('sample battle', () => { const e = new CallEngine(), got = []; for (let t = 0; t < BATTLE_SEC; t += 0.05) got.push(...e.update(battleAt(t), 1e6 + t * 1000).map(c => c.id)); assert.deepStrictEqual(got, ['carRight', 'threeWide', 'clearLeft', 'clear', 'carLeft', 'clear', 'white']); });
 test('a car call cuts in, a cut-off flag is repeated, old news is dropped', () => {

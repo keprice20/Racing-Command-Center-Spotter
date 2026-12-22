@@ -5,6 +5,7 @@ const path = require('path');
 const { CALLS, BY_ID, CallEngine, numberClips, battleAt, BATTLE_SEC } = require('./calls');
 const { Store, AUDIO, EXT } = require('./store');
 const { Updater } = require('./updater');
+const { seenText } = require('./iracing');
 
 const SMOKE = process.argv.includes('--smoke'); // automatic check: plays the sample battle, writes a report, quits
 const MUTE_HOTKEY = 'CommandOrControl+Shift+K';
@@ -24,7 +25,7 @@ process.on('uncaughtException', reportCrash);
 process.on('unhandledRejection', reportCrash);
 
 let store, tray, win = null, quitting = false;
-let sim = null, connected = false, checking = false;
+let sim = null, connected = false, problem = ''; // problem: why iRacing can't be read, shown in the window
 const engine = new CallEngine();
 let updater = null; // only in the installed app
 let live = null; // the set the Spotter races with
@@ -33,20 +34,21 @@ let battle = null; // { engine, start, from } while the sample battle plays; fro
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 // ---- iRacing ----
-async function lookForSim() {
-  if (checking || connected || process.platform !== 'win32') return;
-  checking = true;
+function lookForSim() {
+  if (connected || process.platform !== 'win32') return;
+  let now = '';
   try {
     if (!sim) sim = require('./iracing').create();
-    if (await sim.isRunning()) { sim.start(); if (sim.connected()) setConnected(true); else sim.stop(); }
-  } finally { checking = false; }
+    if (sim.connect()) setConnected(true);
+  } catch (e) { now = String((e && e.message) || e).split('\n')[0]; console.error(e); }
+  if (now !== problem) { problem = now; send('status', status()); }
 }
 function setConnected(on) {
   if (on === connected) return;
   connected = on; engine.reset(); send('status', status()); rebuildTray();
   if (updater) updater.racing(on);
 }
-let quietSince = 0;
+let quietSince = 0, seenAt = 0;
 function tick() {
   const now = Date.now();
   if (battle) {
@@ -60,6 +62,7 @@ function tick() {
   // iRacing closed without saying so: after 10 s with no data, go back to looking for it.
   if (!s) { quietSince = quietSince || now; if (now - quietSince > 10000) { quietSince = 0; sim.stop(); setConnected(false); } return; }
   quietSince = 0;
+  if (now - seenAt >= 500) { seenAt = now; send('seen', seenText(s)); }
   const calls = engine.update(s, now, live);
   if (!battle && store.settings.enabled) make(calls, live, 'live');
 }
@@ -69,7 +72,7 @@ function make(calls, set, from) {
 }
 
 // ---- Window and tray ----
-function status() { return { connected, battle: !!battle, enabled: store.settings.enabled, update: updater ? updater.status : { step: 'off' } }; }
+function status() { return { connected, problem, battle: !!battle, enabled: store.settings.enabled, update: updater ? updater.status : { step: 'off' } }; }
 // A set as the page needs it: every call with its clip names (the audio is fetched separately).
 function forPage(set, clips) {
   return { name: set.name, fx: set.fx, stillEverySec: set.stillEverySec, gapEveryLaps: set.gapEveryLaps, calls: CALLS.map(c => ({ ...c, ...set.calls[c.id], clips: clips(c.id) })) };
@@ -198,11 +201,11 @@ else {
     tray.on('click', showWindow);
     rebuildTray();
     globalShortcut.register(MUTE_HOTKEY, () => setEnabled(!store.settings.enabled));
-    if (SMOKE) return require('./smoke').run({ app, win, store, startBattle, tick: setInterval(tick, 50) });
-    await lookForSim().catch(e => console.error(e));
+    if (SMOKE) return require('./smoke').run({ app, win, store, startBattle, lookForSim, tick: setInterval(tick, 50) });
+    lookForSim();
     startUpdater();
     setInterval(tick, 50);
-    setInterval(() => lookForSim().catch(e => console.error(e)), 3000);
+    setInterval(lookForSim, 3000);
     // Already racing (e.g. started by Racing Command Center with the session): stay on the taskbar, off the game.
     if (store.settings.openWindow) { if (connected) win.minimize(); else win.showInactive(); }
   });
