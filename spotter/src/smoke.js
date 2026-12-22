@@ -53,7 +53,7 @@ exports.run = async ({ app, win, store, startBattle, lookForSim }) => {
   // With the stand-in for iRacing (scripts/fake-iracing.ps1): from iRacing's data to sound, through the whole app.
   let driven = null;
   if (process.env.SPOTTER_FAKE) {
-    await page('window.played.length = 0');
+    await page('refresh()'); await page('window.played.length = 0'); // refresh: the update check above only pretended to be connected
     const fake = require('child_process').spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', process.env.SPOTTER_FAKE, '-Seconds', '12', '-Pit'], { stdio: 'ignore' });
     let on = false; for (let i = 0; i < 100 && !on; i++) { await sleep(100); lookForSim(); on = await page('S.status.connected'); }
     check(on, 'did not connect to the stand-in for iRacing');
