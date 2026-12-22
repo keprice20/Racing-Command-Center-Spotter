@@ -144,7 +144,7 @@ function drawDraft() {
 function drawStatus(s) {
   S.status = s;
   $('status').className = !s.enabled ? 'muted' : s.connected ? 'on' : '';
-  $('statusText').textContent = !s.enabled ? 'Muted' : s.connected ? 'Connected to iRacing' : 'Waiting for iRacing';
+  $('statusText').textContent = !s.enabled ? 'Muted' : s.connected ? 'Connected to iRacing' : s.problem ? "Can't read iRacing: " + s.problem : 'Waiting for iRacing';
   $('mute').textContent = s.enabled ? 'Mute' : 'Unmute';
   $('battle').textContent = s.battle ? 'Stop the sample' : 'Play a sample battle';
   drawUpdate(s);

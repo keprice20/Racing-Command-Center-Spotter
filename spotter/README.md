@@ -45,4 +45,5 @@ It reads the `spotter-latest` release, so that has to be downloadable without si
 - `npm install`, `npm start`; `npm run check` (plain Node); `npm run smoke` (starts the app and plays the sample battle).
 - `src/calls.js` decides what to call, `src/queue.js` what plays over what, `src/iracing.js` reads iRacing,
   `src/store.js` keeps drafts and published sets, `src/page/` is the window, the player, the recorder and its filters.
+- `npm run sim-check` (Windows, iRacing closed): a stand-in for iRacing shares data the way iRacing does, and the Spotter has to connect and read it.
 - Installer: run the *Spotter build* workflow. It publishes to the `spotter-latest` release.

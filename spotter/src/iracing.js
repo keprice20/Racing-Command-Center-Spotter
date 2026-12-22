@@ -3,9 +3,11 @@
 let IRacingSDK = null; // loaded when first used, so the checks run without iRacing's module
 const load = () => { IRacingSDK = IRacingSDK || require('irsdk-node').IRacingSDK; return IRacingSDK; };
 
-function create() {
-  load();
-  const sdk = new IRacingSDK({ autoEnableTelemetry: true });
+// SDK: only the checks pass their own.
+function create(SDK = load()) {
+  // autoEnableTelemetry would switch on iRacing's recording to disk (.ibt files). Live data doesn't need it.
+  const sdk = new SDK({ autoEnableTelemetry: false });
+  if (process.platform === 'win32' && sdk._sdk.isMocked) throw new Error("iRacing's data module didn't load");
   let started = false, ver = -1, info = null;
   // Look a variable up before reading it: irsdk-node crashes on one that doesn't exist (Racing Command Center 0.1.22).
   const read = (name) => {
@@ -22,8 +24,15 @@ function create() {
   }
 
   return {
-    async isRunning() { try { return await IRacingSDK.IsSimRunning(); } catch (_) { return false; } },
-    start() { started = sdk.startSDK(); ver = -1; info = null; },
+    // True once iRacing is sending data. irsdk-node says "not connected" until some data has been read,
+    // so wait for data before asking. With no iRacing this returns at once; at worst it takes about 0.1 s.
+    connect() {
+      ver = -1; info = null;
+      started = sdk.startSDK();
+      for (let i = 0; started && i < 6; i++) { sdk.waitForData(16); if (sdk.sessionStatusOK) return true; }
+      this.stop();
+      return false;
+    },
     stop() { try { sdk.stopSDK(); } catch (_) {} started = false; },
     connected() { return started && sdk.sessionStatusOK; },
     read() {

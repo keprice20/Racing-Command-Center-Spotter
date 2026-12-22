@@ -19,6 +19,8 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run check
+      - name: Connect to a stand-in for iRacing
+        run: npm run sim-check
       - run: npx electron-builder --win dir --x64 --publish never
       - name: Sample battle in the packed app
         shell: bash
